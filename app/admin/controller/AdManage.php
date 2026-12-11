@@ -187,6 +187,7 @@ return $this->adminView('admin/site', [
             // 站币：充值 / 提现 / 分成
             'pager_size', 'explore_per_page',
             'img_compress', 'img_webp', 'img_thumb_size', 'img_watermark', 'img_watermark_pos', 'img_watermark_opacity', 'img_exif_clean',
+            'img_watermark_on',
             'img_watermark_font', 'thumb_storage_id', 'token_scopes', 'audit_max_side',
             'img_local_link', 'img_local_link_min', 'img_local_link_max',
             // 付费图防护

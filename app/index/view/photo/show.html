@@ -55,8 +55,8 @@
       <button class="btn btn-sm" type="button" data-unlock="{$image.id}">解锁原图（{$image.price_credits} 站币）</button>
       {else /}
       <button class="btn btn-sm" type="button" data-copy-url="/i/{$image.path}{if condition="$share_token"}?t={$share_token}{/if}">复制外链</button>
-      <a class="btn-ghost-sm" href="/i/{$image.path}{if condition="$share_token"}?t={$share_token}{/if}" target="_blank" rel="noopener">打开原图</a>
-      <a class="btn-ghost-sm" href="/i/{$image.path}{if condition="$share_token"}?t={$share_token}{/if}" download="{$image.path|basename}">下载原图</a>
+      <a class="btn btn-sm" href="/i/{$image.path}{if condition="$share_token"}?t={$share_token}{/if}" target="_blank" rel="noopener">打开原图</a>
+      <a class="btn btn-sm" href="/i/{$image.path}{if condition="$share_token"}?t={$share_token}{/if}" download="{$image.path|basename}">下载原图</a>
       {/if}
     </div>
     {if condition="$is_owner || $can_report"}

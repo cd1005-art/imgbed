@@ -67,6 +67,7 @@ class ImageProcessor
         $compress = (int)Setting::get('img_compress', 82);     // 0=不压缩
         $toWebp   = (int)Setting::get('img_webp', 0) === 1;
         $wmText   = trim((string)Setting::get('img_watermark', ''));
+        $wmOn     = (int)Setting::get('img_watermark_on', 1) === 1;   // 原图水印独立开关
         $wmPos    = (string)Setting::get('img_watermark_pos', 'br');
         $wmOpacity= max(0, min(100, (int)Setting::get('img_watermark_opacity', 60)));
         $thumbMax = (int)Setting::get('img_thumb_size', 480);  // 0=不生成
@@ -74,7 +75,7 @@ class ImageProcessor
 
         // 无需处理：GIF（保动画）、全部开关关闭
         $needProcess = in_array($ext, self::HANDLE, true)
-            && ($compress > 0 || $toWebp || $wmText !== '' || $thumbMax > 0 || $cleanExif);
+            && ($compress > 0 || $toWebp || ($wmText !== '' && $wmOn) || $thumbMax > 0 || $cleanExif);
         if (!$needProcess) {
             return $out;
         }
@@ -86,16 +87,8 @@ class ImageProcessor
             return $out;                 // 加载失败（内存/格式异常）→ 原图直通
         }
 
-        // 1) 水印（字体不可用等异常不影响后续处理）
-        if ($wmText !== '') {
-            try {
-                self::watermark($img, $wmText, $wmPos, $wmOpacity);
-            } catch (\Throwable $e) {
-                \think\facade\Log::record('水印添加失败：' . $e->getMessage(), 'error');
-            }
-        }
-
-        // 2) 缩略图（在转换格式之前基于原始尺寸生成）
+        // 1) 缩略图：必须从「未加水印」的原图生成，否则原图水印会被一起缩进缩略图，
+        //    与「付费图缩略图水印」开关叠加后变成双重水印
         if ($thumbMax > 0) {
             $thumbTmp = tempnam(sys_get_temp_dir(), 'thumb_');
             $tw = imagesx($img);
@@ -113,6 +106,15 @@ class ImageProcessor
             if (file_exists($thumbTmp) && filesize($thumbTmp) === 0) {
                 @unlink($thumbTmp);
                 $out['thumb'] = null;
+            }
+        }
+
+        // 2) 原图水印（字体不可用等异常不影响后续处理）
+        if ($wmText !== '' && $wmOn) {
+            try {
+                self::watermark($img, $wmText, $wmPos, $wmOpacity);
+            } catch (\Throwable $e) {
+                \think\facade\Log::record('水印添加失败：' . $e->getMessage(), 'error');
             }
         }
 

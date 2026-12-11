@@ -121,12 +121,10 @@ class ThumbService
         }
 
         // 付费图缩略图水印：预览图本身是可用的成品，淡水印可减少截图直接盗用
+        // 文字统一取站点设置里的「水印文字」，与原图水印共用；留空则不加
         if ((int)$image->price_credits > 0
             && (int)Setting::get('paid_thumb_watermark', 0) === 1) {
             $wmText = trim((string)Setting::get('img_watermark', ''));
-            if ($wmText === '') {
-                $wmText = trim((string)Setting::get('site_name', ''));
-            }
             if ($wmText !== '') {
                 try {
                     // 35% 不透明度：比原图水印（默认 60）更淡，不干扰预览判断

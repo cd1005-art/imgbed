@@ -202,7 +202,7 @@
         <option value="1" {if condition="($settings['paid_thumb_watermark'] ?? '0') eq '1'"}selected{/if}>开启</option>
         <option value="0" {if condition="($settings['paid_thumb_watermark'] ?? '0') eq '0'"}selected{/if}>关闭（默认）</option>
       </select>
-      <span class="field-hint">只作用于付费图的缩略图，加半透明站名水印，减少预览图被截图直接盗用。<br>开启后需要重建付费图缩略图才生效：图片管理 → 筛选缩略图 → 批量重建</span>
+      <span class="field-hint">使用上面的「水印文字」，只作用于付费图的缩略图（原图水印关闭也能单独加）。<br>开启后：已有图片需重建缩略图；新设价的付费图会自动重建</span>
     </label>
     <label class="field"><span class="field-label">付费外链可分享（token）</span>
       <select name="paid_link_token">
@@ -229,9 +229,16 @@
       <input type="number" name="img_local_link_min" value="{$settings.img_local_link_min|default='0'}" min="0" max="100">
       <span class="field-hint">只有不小于该体积的图才写本地副本；小图走网盘代理已足够快，不必占本地空间。例：填 2 表示 2MB 以上才做副本</span>
     </label>
-    <label class="field"><span class="field-label">水印文字（留空=不加水印）</span>
+    <label class="field"><span class="field-label">水印文字（留空=不加任何水印）</span>
       <input type="text" name="img_watermark" value="{$settings.img_watermark|default=''}" placeholder="例如：逍遥图床">
-      <span class="field-hint">白色半透明文字，字号随图片宽度自适应（14~40px）</span>
+      <span class="field-hint">原图水印与付费图缩略图水印共用这段文字；留空则两处都不加</span>
+    </label>
+    <label class="field"><span class="field-label">原图加水印</span>
+      <select name="img_watermark_on">
+        <option value="1" {if condition="($settings['img_watermark_on'] ?? '1') eq '1'"}selected{/if}>开启</option>
+        <option value="0" {if condition="($settings['img_watermark_on'] ?? '1') eq '0'"}selected{/if}>关闭</option>
+      </select>
+      <span class="field-hint">上传时把水印烧进原图（重编码）。与下面的付费图缩略图水印互不影响，可单独开关</span>
     </label>
     <label class="field"><span class="field-label">水印字体</span>
       <select name="img_watermark_font">

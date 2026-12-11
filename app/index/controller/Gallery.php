@@ -209,8 +209,28 @@ class Gallery extends Base
             return json(['status' => false, 'message' => '图片不存在']);
         }
         $price = max(0, min(100000, (int)$this->request->post('price', 0)));
+        $oldPrice = (int)$image->price_credits;
         Db::name('images')->where('id', $id)->update(['price_credits' => $price, 'update_time' => time()]);
-        return json(['status' => true, 'message' => $price > 0 ? "已设置解锁价 {$price} 站币" : '已设为免费']);
+
+        // 价格变化影响缩略图水印（付费图按开关加水印，改回免费要撤掉）：重建一次，失败不影响设价
+        $thumbFailed = false;
+        if ($oldPrice !== $price) {
+            $image->price_credits = $price;
+            try {
+                @set_time_limit(60);
+                if (!\app\common\service\ThumbService::rebuild($image)) {
+                    $thumbFailed = true;
+                }
+            } catch (\Throwable $e) {
+                $thumbFailed = true;
+            }
+        }
+
+        $msg = $price > 0 ? "已设置解锁价 {$price} 站币" : '已设为免费';
+        if ($thumbFailed) {
+            $msg .= '（缩略图水印未更新，可在图片管理 → 重建缩略图）';
+        }
+        return json(['status' => true, 'message' => $msg]);
     }
 
     /** 公开前置校验 */
