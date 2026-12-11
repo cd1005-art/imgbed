@@ -54,7 +54,9 @@
       {if condition="$image.price_credits gt 0 && !$unlocked"}
       <button class="btn btn-sm" type="button" data-unlock="{$image.id}">解锁原图（{$image.price_credits} 站币）</button>
       {else /}
-      <button class="btn btn-sm" type="button" data-copy-url="/i/{$image.path}">复制外链</button>
+      <button class="btn btn-sm" type="button" data-copy-url="/i/{$image.path}{if condition="$share_token"}?t={$share_token}{/if}">复制外链</button>
+      <a class="btn-ghost-sm" href="/i/{$image.path}{if condition="$share_token"}?t={$share_token}{/if}" target="_blank" rel="noopener">打开原图</a>
+      <a class="btn-ghost-sm" href="/i/{$image.path}{if condition="$share_token"}?t={$share_token}{/if}" download="{$image.path|basename}">下载原图</a>
       {/if}
       {if condition="$is_owner"}<a class="btn-ghost-sm" href="/gallery">管理我的图片</a>{/if}
       {if condition="$can_report"}
@@ -62,8 +64,9 @@
       {/if}
     </div>
     {if condition="$image.price_credits gt 0 && !$unlocked"}
-    <p class="field-hint" style="margin-top:10px">解锁后可复制原图外链。当前余额 {$my_credits} 站币</p>
+    <p class="field-hint" style="margin-top:10px">解锁后可复制外链、打开原图与下载。{if condition="$is_login"}当前余额 {$my_credits} 站币{else /}请先<a href="/login">登录</a>{/if}</p>
     {else /}
+    {if condition="$share_token"}<p class="field-hint" style="margin-top:10px">已解锁 · 当前链接带分享凭证，转发给别人也能打开。</p>{/if}
     <p class="field-hint" style="margin-top:14px">请尊重作者版权，未经许可请勿用于商业用途。</p>
     {/if}
   </div>

@@ -30,6 +30,13 @@ class Photo extends Base
         $unlocked = (int)$img->price_credits <= 0
             || \app\common\service\CreditsService::unlocked((int)$img->id, $uid);
 
+        // 付费外链分享（token）：开关开启时，已解锁用户复制的外链带签名，任何人可凭它看原图
+        $shareToken = '';
+        if ($unlocked && (int)$img->price_credits > 0
+            && (int)\app\common\model\Setting::get('paid_link_token', 0) === 1) {
+            $shareToken = \app\common\service\CreditsService::unlockToken((int)$img->id, $uid);
+        }
+
         $author = null;
         if ((int)$img->is_anonymous !== 1 && (int)$img->user_id > 0) {
             $author = User::find((int)$img->user_id);
@@ -135,6 +142,8 @@ class Photo extends Base
             'is_owner' => $isOwner,
             'can_report' => $this->canReport(),
             'unlocked'   => $unlocked,
+            'share_token' => $shareToken,
+            'is_login'   => $uid > 0,
             'my_credits' => $uid > 0 ? (int)(\think\facade\Db::name('users')->where('id', $uid)->value('credits') ?: 0) : 0,
             'notfound' => false,
             'protect'  => [

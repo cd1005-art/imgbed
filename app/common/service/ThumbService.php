@@ -120,6 +120,23 @@ class ThumbService
             return false;
         }
 
+        // 付费图缩略图水印：预览图本身是可用的成品，淡水印可减少截图直接盗用
+        if ((int)$image->price_credits > 0
+            && (int)Setting::get('paid_thumb_watermark', 0) === 1) {
+            $wmText = trim((string)Setting::get('img_watermark', ''));
+            if ($wmText === '') {
+                $wmText = trim((string)Setting::get('site_name', ''));
+            }
+            if ($wmText !== '') {
+                try {
+                    // 35% 不透明度：比原图水印（默认 60）更淡，不干扰预览判断
+                    ImageProcessor::watermark($thumb, $wmText, 'br', 35);
+                } catch (\Throwable $e) {
+                    // 字体缺失等情况不影响缩略图主流程
+                }
+            }
+        }
+
         $thumbRel = self::relativePath($path);
         $thumbAbs = self::absolutePath($thumbRel);
         $dir      = dirname($thumbAbs);

@@ -195,7 +195,28 @@
     </label>
     <label class="field"><span class="field-label">缩略图最长边（像素，0=不生成）</span>
       <input type="number" name="img_thumb_size" value="{$settings.img_thumb_size|default='480'}" min="0" max="2000">
-      <span class="field-hint">列表与广场用缩略图，详情页仍用原图。<br>存储目录：<code>public/i/thumbs/年/月/日/文件名.webp</code>（如 <code>public/i/thumbs/2026/11/16/ab12cd34.webp</code>）</span>
+      <span class="field-hint">列表、广场、详情页预览统一用缩略图；原图需通过「复制外链 / 打开原图 / 下载」获取。<br>存储目录：<code>public/i/thumbs/年/月/日/文件名.webp</code></span>
+    </label>
+    <label class="field"><span class="field-label">付费图缩略图加水印</span>
+      <select name="paid_thumb_watermark">
+        <option value="1" {if condition="($settings['paid_thumb_watermark'] ?? '0') eq '1'"}selected{/if}>开启</option>
+        <option value="0" {if condition="($settings['paid_thumb_watermark'] ?? '0') eq '0'"}selected{/if}>关闭（默认）</option>
+      </select>
+      <span class="field-hint">只作用于付费图的缩略图，加半透明站名水印，减少预览图被截图直接盗用。<br>开启后需要重建付费图缩略图才生效：图片管理 → 筛选缩略图 → 批量重建</span>
+    </label>
+    <label class="field"><span class="field-label">付费外链可分享（token）</span>
+      <select name="paid_link_token">
+        <option value="1" {if condition="($settings['paid_link_token'] ?? '0') eq '1'"}selected{/if}>开启（买家复制的外链带签名，任何人可看）</option>
+        <option value="0" {if condition="($settings['paid_link_token'] ?? '0') eq '0'"}selected{/if}>关闭（仅买家本人登录后可看）</option>
+      </select>
+      <span class="field-hint">开启＝「买了就能永久分享」；关闭＝外链校验当前登录用户的解锁记录，转发给别人会打不开</span>
+    </label>
+    <label class="field"><span class="field-label">付费图防盗链</span>
+      <select name="paid_referer_check">
+        <option value="1" {if condition="($settings['paid_referer_check'] ?? '0') eq '1'"}selected{/if}>开启（只允许本站页面上引用）</option>
+        <option value="0" {if condition="($settings['paid_referer_check'] ?? '0') eq '0'"}selected{/if}>关闭（默认）</option>
+      </select>
+      <span class="field-hint">只对付费图生效，不影响免费外链。开启后别人把付费图贴到自己网站会显示不出来；直接访问地址栏不受影响</span>
     </label>
     <label class="field"><span class="field-label">外链本地副本</span>
       <select name="img_local_link">

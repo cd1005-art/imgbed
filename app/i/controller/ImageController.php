@@ -31,10 +31,35 @@ class ImageController extends BaseController
             $uid     = (int)(session('user_id') ?: 0);
             $isOwner = $uid > 0 && $uid === (int)$image->user_id;
             $isAdmin = (bool)session('admin_id');
-            if (!$isOwner && !$isAdmin && !\app\common\service\CreditsService::unlocked((int)$image->id, $uid)) {
+            $canView = $isOwner || $isAdmin
+                || \app\common\service\CreditsService::unlocked((int)$image->id, $uid);
+            if (!$canView) {
+                $t = trim((string)$this->request->param('t', ''));
+                if ($t !== '' && preg_match('/^[a-f0-9]{32}$/i', $t)) {
+                    $canView = (bool)\think\facade\Db::name('unlocks')
+                        ->where('image_id', (int)$image->id)
+                        ->where('token', $t)
+                        ->find();
+                }
+            }
+            if (!$canView) {
                 return Response::create('该图片为付费内容，解锁后才能查看原图')
                     ->code(402)
                     ->header(['Cache-Control' => 'no-store']);
+            }
+
+            // 付费图防盗链（可选）：只允许本站页面引用；空 Referer（地址栏直接打开）放行
+            if ((int)\app\common\model\Setting::get('paid_referer_check', 0) === 1) {
+                $ref = (string)$this->request->header('referer', '');
+                if ($ref !== '') {
+                    $refHost = parse_url($ref, PHP_URL_HOST);
+                    $selfHost = (string)$this->request->host();
+                    if ($refHost && $selfHost && strcasecmp((string)$refHost, $selfHost) !== 0) {
+                        return Response::create('该图片禁止外站引用')
+                            ->code(403)
+                            ->header(['Cache-Control' => 'no-store']);
+                    }
+                }
             }
         }
 

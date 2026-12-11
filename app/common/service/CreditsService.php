@@ -173,7 +173,10 @@ class CreditsService
             }
             Db::name('unlocks')->insert([
                 'image_id' => $imageId, 'user_id' => $buyerId, 'price' => $price,
-                'author_share' => $authorShare, 'create_time' => time(),
+                'author_share' => $authorShare,
+                // 购买凭证：开启「付费外链可分享」后，复制的外链带此 token，任何人可凭它查看原图
+                'token' => bin2hex(random_bytes(16)),
+                'create_time' => time(),
             ]);
             Db::commit();
         } catch (\Throwable $e) {
@@ -202,5 +205,27 @@ class CreditsService
             return false;
         }
         return (bool)Db::name('unlocks')->where('image_id', $imageId)->where('user_id', $userId)->find();
+    }
+
+    /**
+     * 取解锁凭证 token（供已解锁用户分享外链）
+     * 老记录没有 token 时补生成，保证「付费外链可分享」开关打开后立刻可用
+     */
+    public static function unlockToken(int $imageId, int $userId): string
+    {
+        if ($userId <= 0) {
+            return '';
+        }
+        $row = Db::name('unlocks')->where('image_id', $imageId)->where('user_id', $userId)->find();
+        if (!$row) {
+            return '';
+        }
+        $token = trim((string)($row['token'] ?? ''));
+        if ($token !== '') {
+            return $token;
+        }
+        $token = bin2hex(random_bytes(16));
+        Db::name('unlocks')->where('id', (int)$row['id'])->update(['token' => $token]);
+        return $token;
     }
 }

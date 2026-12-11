@@ -210,8 +210,8 @@ class ImageProcessor
         }
     }
 
-    /** 文字水印（右下/左下/右上/左上） */
-    private static function watermark($img, string $text, string $pos, int $opacity): void
+    /** 文字水印（右下/左下/右上/左上）—— 公开给缩略图生成复用 */
+    public static function watermark($img, string $text, string $pos, int $opacity): void
     {
         $w = imagesx($img);
         $h = imagesy($img);
