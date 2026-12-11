@@ -212,9 +212,12 @@ class Gallery extends Base
         $oldPrice = (int)$image->price_credits;
         Db::name('images')->where('id', $id)->update(['price_credits' => $price, 'update_time' => time()]);
 
-        // 价格变化影响缩略图水印（付费图按开关加水印，改回免费要撤掉）：重建一次，失败不影响设价
+        // 价格变化是否影响缩略图：只有「缩略图水印开关开 + 水印文字非空」时，
+        // 付费图与免费图的缩略图才不同；其余情况重建是白等（单张要走存储拉原图，2-15 秒）
+        $wmActive = (int)\app\common\model\Setting::get('paid_thumb_watermark', 0) === 1
+            && trim((string)\app\common\model\Setting::get('img_watermark', '')) !== '';
         $thumbFailed = false;
-        if ($oldPrice !== $price) {
+        if ($oldPrice !== $price && $wmActive) {
             $image->price_credits = $price;
             try {
                 @set_time_limit(60);
