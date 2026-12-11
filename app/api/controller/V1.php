@@ -234,8 +234,10 @@ class V1 extends BaseController
         }
 
         $image->save(['status' => Image::ST_DELETED, 'delete_time' => time()]);
+        // 原图 / 本地副本 / 缩略图 一并清理
         try {
-            \app\common\service\storage\StorageManager::driver((int)$image->storage_id)->delete((string)$image->path);
+            $freedB = 0;
+            \app\common\service\ImagePurgeService::purge($image, $freedB);
         } catch (\Throwable $e) {}
         $this->logCall('delete');
         return json(['status' => true, 'code' => 200, 'message' => 'success', 'data' => null]);

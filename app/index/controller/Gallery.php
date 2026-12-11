@@ -268,10 +268,13 @@ class Gallery extends Base
         // 配额回退
         Db::name('users')->where('id', $user->id)
             ->update(['quota_used' => Db::raw('GREATEST(0, quota_used - ' . (int)$image->size . ')')]);
-        // 同步删除存储文件
+
+        // 同步删除物理文件：存储原图 + 本地外链副本 + 缩略图
+        $freedB = 0;
         try {
-            \app\common\service\storage\StorageManager::driver((int)$image->storage_id)->delete((string)$image->path);
-        } catch (\Throwable $e) {}
+            \app\common\service\ImagePurgeService::purge($image, $freedB);
+        } catch (\Throwable $e) {
+        }
 
         return json(['status' => true, 'message' => '已删除']);
     }

@@ -309,6 +309,20 @@ class ImageManage extends Base
             if ($d['count'] === 0) {
                 continue;
             }
+            // storage_id=0：本地缩略图孤儿，直接删物理文件
+            if ((int)$d['storage_id'] === 0) {
+                foreach ($d['files'] as $f) {
+                    if ($f['mtime'] > $protect) {
+                        continue; // 新文件保护
+                    }
+                    if (!empty($f['abs']) && @unlink($f['abs'])) {
+                        $deleted++;
+                    } else {
+                        $failed++;
+                    }
+                }
+                continue;
+            }
             try {
                 $driver = \app\common\service\storage\StorageManager::driver($d['storage_id']);
             } catch (\Throwable $e) {
@@ -371,6 +385,51 @@ class ImageManage extends Base
                 'driver' => $s['driver'],
                 'count' => count($orphans),
                 'files' => array_slice($orphans, 0, 200), // 样本上限
+            ];
+        }
+
+        // 本地缩略图孤儿：public/i/thumbs 下没有任何有效图片引用的 .webp
+        // （存储侧清理管不到这里，前台/API 删除曾漏删缩略图，会导致文件长期残留）
+        $thumbRoot = public_path() . 'i' . DIRECTORY_SEPARATOR . 'thumbs';
+        if (is_dir($thumbRoot)) {
+            $refThumbs = Db::name('images')
+                ->where('status', '>', 0)
+                ->where('thumb_path', '<>', '')
+                ->column('thumb_path');
+            $refSet = [];
+            foreach ($refThumbs ?: [] as $tp) {
+                $refSet[ltrim(str_replace('\\', '/', (string)$tp), '/')] = true;
+            }
+            $orphanThumbs = [];
+            try {
+                $it = new \RecursiveIteratorIterator(
+                    new \RecursiveDirectoryIterator($thumbRoot, \FilesystemIterator::SKIP_DOTS)
+                );
+                foreach ($it as $file) {
+                    if (!$file->isFile() || strtolower($file->getExtension()) !== 'webp') {
+                        continue;
+                    }
+                    $abs = str_replace('\\', '/', $file->getPathname());
+                    $rel = 'thumbs/' . ltrim(substr($abs, strlen(str_replace('\\', '/', $thumbRoot))), '/');
+                    if (!isset($refSet[$rel])) {
+                        $orphanThumbs[] = [
+                            'path'  => $rel,
+                            'abs'   => $abs,
+                            'mtime' => $file->getMTime(),
+                            'size'  => $file->getSize(),
+                        ];
+                    }
+                }
+            } catch (\Throwable $e) {
+                // 目录不可读则跳过，不影响存储侧扫描
+            }
+            $total += count($orphanThumbs);
+            $details[] = [
+                'storage_id'   => 0,
+                'storage_name' => '本地缩略图',
+                'driver'       => 'local',
+                'count'        => count($orphanThumbs),
+                'files'        => array_slice($orphanThumbs, 0, 200),
             ];
         }
 
@@ -594,35 +653,8 @@ class ImageManage extends Base
     private function purgeFiles(Image $image, int &$freed = 0): bool
     {
         $this->detachTags((int)$image->id);
-        $freed = 0;
-        $storageOk = true;
-        try {
-            $r = \app\common\service\storage\StorageManager::driver((int)$image->storage_id)->delete((string)$image->path);
-            if ($r === false) {
-                $storageOk = false;
-            }
-        } catch (\Throwable $e) {
-            $storageOk = false;
-        }
-        // 本地外链副本（public/i 是软链时不删，否则会删掉网盘原图）
-        if (!is_link(public_path() . 'i')) {
-            $link = public_path() . 'i' . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, (string)$image->path);
-            if (is_file($link)) {
-                $freed += (int)@filesize($link);
-                @unlink($link);
-            }
-        }
-        $thumb = trim((string)($image->thumb_path ?? ''));
-        if ($thumb !== '') {
-            // thumb_path 形如 thumbs/2026/11/16/xxx.webp，实际在 public/i/ 下面
-            $abs = public_path() . 'i' . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, ltrim($thumb, '/'));
-            if (is_file($abs)) {
-                $freed += (int)@filesize($abs);
-                @unlink($abs);
-            }
-        }
-
-        return $storageOk;
+        // 原图 / 本地副本 / 缩略图 三类文件统一由 ImagePurgeService 清理
+        return \app\common\service\ImagePurgeService::purge($image, $freed);
     }
 
     public function delete(int $id)
