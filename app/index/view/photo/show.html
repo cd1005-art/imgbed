@@ -85,7 +85,7 @@
 <div class="grid">
   {volist name="related" id="r"}
   <figure class="cell">
-    <a class="cell-img" href="/p/{$r.id}"><img src="/i/{$r.path}" loading="lazy" alt="{$r.name}"></a>
+    <a class="cell-img" href="/p/{$r.id}"><img src="/i/{$r.thumb_path ?: $r.path}" loading="lazy" alt="{$r.name}"></a>
   </figure>
   {/volist}
 </div>

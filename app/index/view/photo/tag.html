@@ -14,7 +14,7 @@
 <div class="grid">
   {volist name="list" id="vo"}
   <figure class="cell">
-    <a class="cell-img" href="/p/{$vo.id}"><img src="/i/{$vo.path}" loading="lazy" alt="{$vo.name}"></a>
+    <a class="cell-img" href="/p/{$vo.id}"><img src="/i/{$vo.thumb_path ?: $vo.path}" loading="lazy" alt="{$vo.name}"></a>
     <figcaption class="cell-meta"><span class="cell-name">{$vo.name}</span></figcaption>
   </figure>
   {/volist}
