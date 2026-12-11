@@ -31,8 +31,9 @@ class ImageManage extends Base
         $public = (string)$this->request->param('public', '');  // 公开状态 1公开/0私密
         $smin   = (int)$this->request->param('smin', 0);        // 最小体积 KB
         $smax   = (int)$this->request->param('smax', 0);        // 最大体积 KB
+        $thumb  = (string)$this->request->param('thumb', '');   // 缩略图 1有/0无
 
-        $build = function () use ($kw, $ufilter, $tag, $sid, $audit, $status, $dfrom, $dto, $smin, $smax, $public) {
+        $build = function () use ($kw, $ufilter, $tag, $sid, $audit, $status, $dfrom, $dto, $smin, $smax, $public, $thumb) {
             $q = Image::alias('i')->leftJoin('img_users u', 'u.id = i.user_id')
                 ->field('i.*, u.nickname as user_nickname, u.email as user_email')
                 ->where('i.status', '>', 0);
@@ -58,6 +59,12 @@ class ImageManage extends Base
             if ($status !== '') { $q->where('i.status', (int)$status); }
             if ($dfrom !== '')  { $q->where('i.create_time', '>=', strtotime($dfrom . ' 00:00:00')); }
             if ($dto !== '')    { $q->where('i.create_time', '<=', strtotime($dto . ' 23:59:59')); }
+            // 缩略图状态：用于筛出缺失的图手动补建
+            if ($thumb === '1') {
+                $q->whereRaw("i.thumb_path IS NOT NULL AND i.thumb_path <> ''");
+            } elseif ($thumb === '0') {
+                $q->whereRaw("(i.thumb_path IS NULL OR i.thumb_path = '')");
+            }
             return $q;
         };
 
@@ -107,6 +114,9 @@ class ImageManage extends Base
             'status'   => $status,
             'dfrom'    => $dfrom,
             'dto' => $dto, 'smin' => $smin, 'smax' => $smax, 'public' => $public,
+            'thumb' => $thumb,
+            'thumb_missing' => \app\common\service\ThumbService::missingCount(),
+            'thumb_enabled' => \app\common\service\ThumbService::enabled(),
             'storages' => $storages,
             'page_no'  => $page,
             'per_page' => $size,
@@ -119,6 +129,7 @@ class ImageManage extends Base
                 'kw' => $kw, 'ufilter' => $ufilter, 'tag' => $tag, 'sid' => $sid,
                 'audit' => $audit, 'status' => $status, 'public' => $public,
                 'dfrom' => $dfrom, 'dto' => $dto, 'smin' => $smin, 'smax' => $smax,
+                'thumb' => $thumb,
                 'per_page' => $size,
             ]),
             'total'    => $total,
@@ -132,17 +143,41 @@ class ImageManage extends Base
         $action = (string)$this->request->post('action', '');
         $ids    = array_filter(array_map('intval', explode(',', (string)$this->request->post('ids', ''))));
 
-        if (!$ids || !in_array($action, ['freeze', 'unfreeze', 'delete', 'audit_pass', 'audit_reject', 'reaudit', 'public', 'private'], true)) {
+        if (!$ids || !in_array($action, ['freeze', 'unfreeze', 'delete', 'audit_pass', 'audit_reject', 'reaudit', 'public', 'private', 'regen_thumb'], true)) {
             return json(['status' => false, 'message' => '参数错误']);
+        }
+
+        // 重建缩略图要读原图并解码，单张可达数秒、数百 MB 内存，限制单次批量上限
+        $thumbCapped = false;
+        if ($action === 'regen_thumb' && count($ids) > 10) {
+            $ids = array_slice($ids, 0, 10);
+            $thumbCapped = true;
         }
 
         $count = 0;
         $reauditOk = 0;
         $reauditFail = 0;
+        $thumbOk = 0;
+        $thumbFail = 0;
+        $thumbReasons = [];
         $fileFail = 0;
         foreach ($ids as $id) {
             $image = Image::find($id);
             if (!$image) { continue; }
+            // 重建缩略图：读原图 → 按站点设置缩放 → 落 public/i/thumbs/
+            if ($action === 'regen_thumb') {
+                @set_time_limit(0);
+                $reason = '';
+                if (\app\common\service\ThumbService::rebuild($image, $reason)) {
+                    $thumbOk++;
+                } else {
+                    $thumbFail++;
+                    $reason = $reason ?: \app\common\service\ThumbService::E_EXCEPTION;
+                    $thumbReasons[$reason] = ($thumbReasons[$reason] ?? 0) + 1;
+                }
+                $count++;
+                continue;
+            }
             if ($action === 'reaudit') {
                 // 调用审核模型重新审：会重新写审核态、评分、清洗出的标题与标签
                 @set_time_limit(0);
@@ -226,6 +261,20 @@ class ImageManage extends Base
 
         if ($action === 'reaudit') {
             return json(['status' => true, 'message' => "已重新审核 {$reauditOk} 张（失败 {$reauditFail}）"]);
+        }
+        if ($action === 'regen_thumb') {
+            $msg = "已重建缩略图 {$thumbOk} 张";
+            if ($thumbFail > 0) {
+                $parts = [];
+                foreach ($thumbReasons as $r => $n) {
+                    $parts[] = \app\common\service\ThumbService::reasonText((string)$r) . " {$n} 张";
+                }
+                $msg .= "，失败 {$thumbFail} 张（" . implode('；', $parts) . "）";
+            }
+            if ($thumbCapped) {
+                $msg .= '。单次最多处理 10 张，请分批继续';
+            }
+            return json(['status' => true, 'message' => $msg]);
         }
         $label = ['freeze' => '冻结', 'unfreeze' => '解冻', 'delete' => '删除', 'audit_pass' => '审核通过', 'audit_reject' => '审核拒绝', 'public' => '设为公开', 'private' => '设为私密'][$action];
         $msg = "已{$label} {$count} 张";

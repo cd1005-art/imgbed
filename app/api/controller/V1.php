@@ -148,6 +148,10 @@ class V1 extends BaseController
                 'id'         => (int)$image->id,
                 'name'       => (string)$image->name,
                 'url'        => $url,
+                // 缩略图（列表/预览用，比原图小两个数量级）；未生成时为 null
+                'thumb_url'  => !empty($image->thumb_path)
+                    ? ($this->request->domain() . '/i/' . $image->thumb_path)
+                    : null,
                 'direct_url' => $result['direct_url'] !== '' ? $result['direct_url'] : null,
                 'md5'        => (string)$image->md5,
                 'sha1'       => (string)$image->sha1,

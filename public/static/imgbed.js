@@ -341,7 +341,8 @@
       zone.hidden = true;
       box.hidden = false;
       var thumb = document.getElementById('resultThumb');
-      thumb.src = d.url;
+      // 预览优先用缩略图：原图 1-2MB 需数秒，缩略图几十 KB 秒开
+      thumb.src = d.thumb_url || d.url;
       document.getElementById('resultName').textContent = d.name;
       document.getElementById('resultSub').textContent =
         d.width + '×' + d.height + ' · ' + (d.size / 1024).toFixed(1) + ' KB' + (d.reused ? ' · 秒传复用' : '');
