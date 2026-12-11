@@ -127,6 +127,22 @@ class Photo extends Base
         // 详情页只做预览：一律用缩略图（付费图同样清晰可见，用于判断是否值得解锁）
         // 原图需通过「复制外链」获取，付费图未解锁时该入口被锁
         $previewPath = (string)($img->thumb_path ?? '') ?: (string)$img->path;
+        // 付费图不能回退原图：未解锁访问原图会 402，页面变成破图。
+        // 缩略图记录存在但文件丢失时，现场补一张（一次性代价 2-6s，之后正常）
+        if ((int)$img->price_credits > 0) {
+            $thumbFileMissing = (string)($img->thumb_path ?? '') === ''
+                || !is_file(\app\common\service\ThumbService::absolutePath((string)$img->thumb_path));
+            if ($thumbFileMissing) {
+                try {
+                    @set_time_limit(30);
+                    if (\app\common\service\ThumbService::rebuild($img)) {
+                        $previewPath = (string)$img->thumb_path;
+                    }
+                } catch (\Throwable $e) {
+                    // 补建失败保持原逻辑，不阻断详情页
+                }
+            }
+        }
 
         return $this->siteView('photo/show', [
             'image'    => $img,

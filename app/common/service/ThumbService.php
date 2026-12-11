@@ -144,14 +144,21 @@ class ThumbService
             return false;
         }
 
+        // 原子写入：先写 .tmp 再 rename，避免写到一半失败把已有的好文件破坏掉
+        $tmpThumb = $thumbAbs . '.tmp';
         try {
-            $ok = imagewebp($thumb, $thumbAbs, 80);
+            $ok = imagewebp($thumb, $tmpThumb, 80);
         } catch (\Throwable $e) {
             $ok = false;
         }
         imagedestroy($thumb);
-        if (!$ok || !is_file($thumbAbs) || (int)@filesize($thumbAbs) === 0) {
-            @unlink($thumbAbs);
+        if (!$ok || !is_file($tmpThumb) || (int)@filesize($tmpThumb) === 0) {
+            @unlink($tmpThumb);
+            $reason = self::E_WRITE;
+            return false;                 // 失败保留旧文件，不清空
+        }
+        if (!@rename($tmpThumb, $thumbAbs)) {
+            @unlink($tmpThumb);
             $reason = self::E_WRITE;
             return false;
         }
