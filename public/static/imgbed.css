@@ -328,7 +328,12 @@ a.btn, a.btn:visited, a.btn:hover, .nav a.btn, .nav a.btn:hover { color: #fff; t
 .photo-meta { color: var(--ink-2); font-size: 12.5px; margin: 4px 0; }
 .photo-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
 .tag-chip { display: inline-block; padding: 5px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12.5px; }
-.photo-actions { display: flex; gap: 10px; margin-top: 14px; }
+.photo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+/* 按钮文字一律不折行：右侧栏仅 300px，中文会被挤成竖排 */
+.photo-actions .btn,
+.photo-actions .btn-ghost-sm { white-space: nowrap; }
+/* 次要操作（管理我的图片 / 举报）另起一行，与主操作区分 */
+.photo-actions-sub { margin-top: 8px; }
 
 /* ---------- 弹窗 ---------- */
 .modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 100; }

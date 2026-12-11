@@ -58,11 +58,15 @@
       <a class="btn-ghost-sm" href="/i/{$image.path}{if condition="$share_token"}?t={$share_token}{/if}" target="_blank" rel="noopener">打开原图</a>
       <a class="btn-ghost-sm" href="/i/{$image.path}{if condition="$share_token"}?t={$share_token}{/if}" download="{$image.path|basename}">下载原图</a>
       {/if}
+    </div>
+    {if condition="$is_owner || $can_report"}
+    <div class="photo-actions photo-actions-sub">
       {if condition="$is_owner"}<a class="btn-ghost-sm" href="/gallery">管理我的图片</a>{/if}
       {if condition="$can_report"}
       <button class="btn-ghost-sm" type="button" data-report="{$image.id}">举报</button>
       {/if}
     </div>
+    {/if}
     {if condition="$image.price_credits gt 0 && !$unlocked"}
     <p class="field-hint" style="margin-top:10px">解锁后可复制外链、打开原图与下载。{if condition="$is_login"}当前余额 {$my_credits} 站币{else /}请先<a href="/login">登录</a>{/if}</p>
     {else /}
