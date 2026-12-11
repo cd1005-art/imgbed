@@ -109,8 +109,17 @@ class Photo extends Base
             '@graph'   => [$imageObj, ['@type' => 'BreadcrumbList', 'itemListElement' => $crumbs]],
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
+        // 详情页预览图：付费图解锁后才给原图；免费图 / 未解锁一律用缩略图
+        // 原图仍可通过「复制外链」拿到，详情页只承担预览职责（原图 1-2MB 走代理需数秒）
+        $unlocked = (int)$img->price_credits <= 0
+            || \app\common\service\CreditsService::unlocked((int)$img->id, $uid);
+        $previewPath = ((int)$img->price_credits > 0 && $unlocked)
+            ? (string)$img->path
+            : ((string)($img->thumb_path ?? '') ?: (string)$img->path);
+
         return $this->siteView('photo/show', [
             'image'    => $img,
+            'preview_path' => $previewPath,
             'seo_jsonld' => (string)$seoJsonld,
             'seo_title' => $seoTitle,
             'seo_desc'  => mb_substr($seoDesc, 0, 120),
@@ -121,7 +130,7 @@ class Photo extends Base
             'related'  => $related,
             'is_owner' => $isOwner,
             'can_report' => $this->canReport(),
-            'unlocked'   => (int)$img->price_credits <= 0 || \app\common\service\CreditsService::unlocked((int)$img->id, $uid),
+            'unlocked'   => $unlocked,
             'my_credits' => $uid > 0 ? (int)(\think\facade\Db::name('users')->where('id', $uid)->value('credits') ?: 0) : 0,
             'notfound' => false,
             'protect'  => [

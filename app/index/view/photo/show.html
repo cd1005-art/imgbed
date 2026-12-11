@@ -24,7 +24,7 @@
 <div class="photo-wrap">
   <div class="photo-main">
     <div style="position:relative">
-      <img id="photoImg" src="/i/{$image.path}" alt="{$image.name}" draggable="false"
+      <img id="photoImg" src="/i/{$preview_path}" alt="{$image.name}" draggable="false"
         {if condition="$image.price_credits gt 0 && !$unlocked"}style="filter:blur(18px);pointer-events:none"{/if}>
       {if condition="$image.price_credits gt 0 && !$unlocked"}
       <div class="pay-mask">
