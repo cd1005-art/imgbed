@@ -32,6 +32,19 @@ class ImageController extends BaseController
             return Response::create('Image Not Found')->code(404);
         }
 
+        // 付费图：原图仅作者本人 / 已解锁用户可取；缩略图始终放行（详情页预览用）
+        // 只在前端隐藏按钮没用，必须在这里拦，否则直接访问 /i/{path} 就能绕过付费
+        if (!$isThumb && (int)$image->price_credits > 0) {
+            $uid     = (int)(session('user_id') ?: 0);
+            $isOwner = $uid > 0 && $uid === (int)$image->user_id;
+            $isAdmin = (bool)session('admin_id');
+            if (!$isOwner && !$isAdmin && !\app\common\service\CreditsService::unlocked((int)$image->id, $uid)) {
+                return Response::create('该图片为付费内容，解锁后才能查看原图')
+                    ->code(402)
+                    ->header(['Cache-Control' => 'no-store']);
+            }
+        }
+
         $storage = StorageConfig::find((int)$image->storage_id);
         $urlMode = (int)($storage['url_mode'] ?? 1);
 

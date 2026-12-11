@@ -24,15 +24,7 @@
 <div class="photo-wrap">
   <div class="photo-main">
     <div style="position:relative">
-      <img id="photoImg" src="/i/{$preview_path}" alt="{$image.name}" draggable="false"
-        {if condition="$image.price_credits gt 0 && !$unlocked"}style="filter:blur(18px);pointer-events:none"{/if}>
-      {if condition="$image.price_credits gt 0 && !$unlocked"}
-      <div class="pay-mask">
-        <p>付费图片 · 需解锁查看原图</p>
-        <button class="btn" type="button" data-unlock="{$image.id}">解锁（{$image.price_credits} 站币）</button>
-        <p class="field-hint">当前余额 {$my_credits} 站币</p>
-      </div>
-      {/if}
+      <img id="photoImg" src="/i/{$preview_path}" alt="{$image.name}" draggable="false">
     </div>
   </div>
   <div class="photo-side">
@@ -42,6 +34,7 @@
       {if condition="$image.width"}· {$image.width}×{$image.height}{/if}
       · 浏览 {$image.view_count}
       {if condition="$image.is_public eq 1"}<span class="badge badge-public">公开</span>{else /}<span class="badge badge-private">私密</span>{/if}
+      {if condition="$image.price_credits gt 0"}<span class="badge badge-public">{if condition="$unlocked"}已解锁{else /}付费 {$image.price_credits} 站币{/if}</span>{/if}
     </p>
     {if condition="$author"}
     <p class="photo-meta">作者：{$author.nickname}</p>
@@ -58,13 +51,21 @@
     {/if}
 
     <div class="photo-actions">
+      {if condition="$image.price_credits gt 0 && !$unlocked"}
+      <button class="btn btn-sm" type="button" data-unlock="{$image.id}">解锁原图（{$image.price_credits} 站币）</button>
+      {else /}
       <button class="btn btn-sm" type="button" data-copy-url="/i/{$image.path}">复制外链</button>
+      {/if}
       {if condition="$is_owner"}<a class="btn-ghost-sm" href="/gallery">管理我的图片</a>{/if}
       {if condition="$can_report"}
       <button class="btn-ghost-sm" type="button" data-report="{$image.id}">举报</button>
       {/if}
     </div>
+    {if condition="$image.price_credits gt 0 && !$unlocked"}
+    <p class="field-hint" style="margin-top:10px">解锁后可复制原图外链。当前余额 {$my_credits} 站币</p>
+    {else /}
     <p class="field-hint" style="margin-top:14px">请尊重作者版权，未经许可请勿用于商业用途。</p>
+    {/if}
   </div>
 </div>
 

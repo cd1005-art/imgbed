@@ -26,6 +26,10 @@ class Photo extends Base
 
         Db::name('images')->where('id', $id)->inc('view_count')->update();
 
+        // 付费解锁状态：决定能否复制原图外链、SEO/分享图用缩略图还是原图
+        $unlocked = (int)$img->price_credits <= 0
+            || \app\common\service\CreditsService::unlocked((int)$img->id, $uid);
+
         $author = null;
         if ((int)$img->is_anonymous !== 1 && (int)$img->user_id > 0) {
             $author = User::find((int)$img->user_id);
@@ -62,7 +66,11 @@ class Photo extends Base
         // 结构化数据：ImageObject + BreadcrumbList
         $domain  = rtrim((string)request()->domain(), '/');
         $siteName = (string)\app\common\model\Setting::get('site_name', '逍遥图床');
-        $imgUrl  = $domain . '/i/' . $img->path;
+        // 未解锁的付费图：SEO / og:image 只能用缩略图，否则社交平台抓取会绕过付费
+        $seoPath = ((int)$img->price_credits > 0 && !$unlocked)
+            ? ((string)($img->thumb_path ?? '') ?: (string)$img->path)
+            : (string)$img->path;
+        $imgUrl  = $domain . '/i/' . $seoPath;
         $authorName = $author && (string)$author->nickname !== ''
             ? (string)$author->nickname
             : ($author ? (string)$author->email : $siteName);
@@ -109,13 +117,9 @@ class Photo extends Base
             '@graph'   => [$imageObj, ['@type' => 'BreadcrumbList', 'itemListElement' => $crumbs]],
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-        // 详情页预览图：付费图解锁后才给原图；免费图 / 未解锁一律用缩略图
-        // 原图仍可通过「复制外链」拿到，详情页只承担预览职责（原图 1-2MB 走代理需数秒）
-        $unlocked = (int)$img->price_credits <= 0
-            || \app\common\service\CreditsService::unlocked((int)$img->id, $uid);
-        $previewPath = ((int)$img->price_credits > 0 && $unlocked)
-            ? (string)$img->path
-            : ((string)($img->thumb_path ?? '') ?: (string)$img->path);
+        // 详情页只做预览：一律用缩略图（付费图同样清晰可见，用于判断是否值得解锁）
+        // 原图需通过「复制外链」获取，付费图未解锁时该入口被锁
+        $previewPath = (string)($img->thumb_path ?? '') ?: (string)$img->path;
 
         return $this->siteView('photo/show', [
             'image'    => $img,
@@ -123,7 +127,7 @@ class Photo extends Base
             'seo_jsonld' => (string)$seoJsonld,
             'seo_title' => $seoTitle,
             'seo_desc'  => mb_substr($seoDesc, 0, 120),
-            'seo_img'   => request()->domain() . '/i/' . $img->path,
+            'seo_img'   => request()->domain() . '/i/' . $seoPath,
             'seo_url'   => request()->domain() . '/p/' . $img->id,
             'author'   => $author,
             'tags'     => $tags,
