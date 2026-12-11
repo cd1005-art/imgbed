@@ -11,7 +11,7 @@
 <div class="page-toolbar">
   <h1 class="page-title">图片管理 <span class="count">{$total} 张</span></h1>
   <form class="search-bar" method="get" action="/admin/image">
-    <input type="text" name="kw" value="{$kw}" placeholder="文件名（模糊）">
+    <input type="text" name="kw" value="{$kw}" placeholder="文件名 / 标题（模糊）" title="同时匹配存储文件名与图片标题">
     <input type="text" name="ufilter" value="{$ufilter}" placeholder="用户ID/邮箱/昵称（游客填 0）" style="width:220px">
     <input type="text" name="tag" value="{$tag}" placeholder="标签" style="width:100px">
     <select name="sid" class="filter-select">

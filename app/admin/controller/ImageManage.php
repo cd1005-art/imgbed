@@ -37,7 +37,13 @@ class ImageManage extends Base
             $q = Image::alias('i')->leftJoin('img_users u', 'u.id = i.user_id')
                 ->field('i.*, u.nickname as user_nickname, u.email as user_email')
                 ->where('i.status', '>', 0);
-            if ($kw !== '')     { $q->where('i.name', 'like', '%' . $kw . '%'); }
+            // 关键字：同时匹配标题与存储路径（列表展示的是存储文件名，只搜标题会搜不到）
+            if ($kw !== '') {
+                $q->where(function ($qq) use ($kw) {
+                    $qq->where('i.name', 'like', '%' . $kw . '%')
+                       ->whereOr('i.path', 'like', '%' . $kw . '%');
+                });
+            }
             if ($ufilter !== '') {
                 $q->where(function ($qq) use ($ufilter) {
                     if ($ufilter === '游客' || strtolower($ufilter) === 'guest') {
@@ -381,9 +387,20 @@ class ImageManage extends Base
         $status = (string)$this->request->param('status', '');
         $dfrom  = (string)$this->request->param('dfrom', '');
         $dto    = (string)$this->request->param('dto', '');
+        $tag    = trim((string)$this->request->param('tag', ''));
+        $public = (string)$this->request->param('public', '');
+        $smin   = (int)$this->request->param('smin', 0);
+        $smax   = (int)$this->request->param('smax', 0);
+        $thumb  = (string)$this->request->param('thumb', '');
 
         $q = Image::where('status', '>', 0);
-        if ($kw !== '')     { $q->where('name', 'like', '%' . $kw . '%'); }
+        // 与列表口径一致：关键字同时匹配标题与存储路径
+        if ($kw !== '') {
+            $q->where(function ($qq) use ($kw) {
+                $qq->where('name', 'like', '%' . $kw . '%')
+                   ->whereOr('path', 'like', '%' . $kw . '%');
+            });
+        }
         if ($ufilter !== '') {
             if ($ufilter === '游客' || strtolower($ufilter) === 'guest') {
                 $q->where('user_id', 0);
@@ -398,6 +415,15 @@ class ImageManage extends Base
             }
         }
         if ($sid > 0)       { $q->where('storage_id', $sid); }
+        if ($tag !== '')    { $q->where('tags', 'like', '%"' . $tag . '"%'); }
+        if ($public !== '') { $q->where('is_public', (int)$public); }
+        if ($smin > 0)      { $q->where('size', '>=', $smin * 1024); }
+        if ($smax > 0)      { $q->where('size', '<=', $smax * 1024); }
+        if ($thumb === '1') {
+            $q->whereRaw("thumb_path IS NOT NULL AND thumb_path <> ''");
+        } elseif ($thumb === '0') {
+            $q->whereRaw("(thumb_path IS NULL OR thumb_path = '')");
+        }
         if ($audit !== '')  { $q->where('audit_status', (int)$audit); }
         if ($status !== '') { $q->where('status', (int)$status); }
         if ($dfrom !== '')  { $q->where('create_time', '>=', strtotime($dfrom . ' 00:00:00')); }
