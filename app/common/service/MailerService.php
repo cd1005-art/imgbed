@@ -188,6 +188,7 @@ class MailerService
             'vip_expire' => '<p>你的 {{site}} 会员将于 {{expire_at}} 到期，到期后将自动降回免费策略组（已上传图片保留）。</p>',
             'audit_reject' => '<p>你上传的图片未通过内容审核，已被拒绝。</p><p>原因：{{reason}}</p><p>如有疑问可联系管理员。</p>',
             'storage_alert' => '<p>{{site}} 存储告警：</p><p>{{reason}}</p><p>请及时处理，避免上传中断。</p>',
+            'site_down' => '<p>{{site}} 站点首页不可用：</p><p>{{reason}}</p><p>请检查站点、反向代理与证书配置。</p>',
             'withdraw_result' => '<p>你的提现申请已处理。</p><p>金额：{{amount}} 元<br>状态：{{reason}}</p>',
             'violation' => '<p>你的账号因多次上传违规内容已被限制。</p><p>详情：{{reason}}</p>',
             'sold' => '<p>你公开的图片被购买：{{name}}</p><p>你获得收益 {{amount}} 站币，已入账。</p>',

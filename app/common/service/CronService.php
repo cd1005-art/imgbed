@@ -270,23 +270,31 @@ class CronService
     /** 站点健康巡检：首页可用性 + HTTPS 证书剩余 + 域名到期 */
     public static function taskSite(): string
     {
-        $domain = (string)\app\common\model\Setting::get('site_domain', '');
+        $domain = trim((string)\app\common\model\Setting::get('site_domain', ''));
         if ($domain === '') {
             $domain = (string)request()->domain();
         }
-        $host = parse_url($domain, PHP_URL_HOST) ?: trim($domain);
+        if ($domain !== '' && !preg_match('#^https?://#i', $domain)) {
+            $domain = 'https://' . $domain;
+        }
+        $host   = parse_url($domain, PHP_URL_HOST) ?: trim($domain);
+        $scheme = parse_url($domain, PHP_URL_SCHEME) ?: 'https';
         if ($host === '') {
             $host = '127.0.0.1';
         }
+        // ★ 必须走站点真实域名探测：站点 nginx 的 80/443 启用了 proxy_protocol，
+        //   从 127.0.0.1 直连不会携带 PROXY 协议头，nginx 会直接断开连接（curl 返回 000），
+        //   导致「站点正常却持续告警」的误报。
+        $probeUrl = $scheme . '://' . $host . '/';
         $msgs = [];
         $bad  = false;
 
-        // 1) 首页可用性（走本机 https）
-        $ch = @curl_init('https://127.0.0.1/');
+        // 1) 首页可用性（走真实域名）
+        $ch = @curl_init($probeUrl);
         if ($ch) {
             @curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12, CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_SSL_VERIFYHOST => false, CURLOPT_HTTPHEADER => ['Host: ' . $host],
+                CURLOPT_SSL_VERIFYHOST => false,
                 CURLOPT_USERAGENT => 'imgbed-monitor',
             ]);
             @curl_exec($ch);
@@ -297,27 +305,29 @@ class CronService
             } else {
                 $bad = true;
                 $msgs[] = '首页不可用（HTTP ' . ($code > 0 ? $code : '连接失败') . '）';
-                self::notifyAdmin('site_down', '【站点不可用】' . $host, 'storage_alert', ['reason' => $msgs[count($msgs) - 1]]);
+                self::notifyAdmin('site_down', '【站点不可用】' . $host, 'site_down', ['reason' => $msgs[count($msgs) - 1]]);
             }
         }
 
         // 2) HTTPS 证书剩余天数（复用首页请求的 CERTINFO，最稳）
         $certDays = null;
-        $ch2 = @curl_init('https://127.0.0.1/');
+        $ch2 = @curl_init($probeUrl);
         if ($ch2) {
             @curl_setopt_array($ch2, [
                 CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12, CURLOPT_SSL_VERIFYPEER => false,
                 CURLOPT_SSL_VERIFYHOST => false, CURLOPT_CERTINFO => true,
-                CURLOPT_HTTPHEADER => ['Host: ' . $host], CURLOPT_USERAGENT => 'imgbed-monitor',
+                CURLOPT_USERAGENT => 'imgbed-monitor',
             ]);
             @curl_exec($ch2);
             $ci = @curl_getinfo($ch2, CURLINFO_CERTINFO);
             @curl_close($ch2);
             $expire = '';
             if (is_array($ci) && isset($ci[0])) {
-                foreach ($ci[0] as $line) {
-                    if (stripos($line, 'Expire date:') === 0) {
-                        $expire = trim(substr($line, strlen('Expire date:')));
+                // CURLINFO_CERTINFO 是「字段名 => 值」的关联数组，
+                // 必须按键名匹配；早先写成遍历值导致永远匹配不到，只剩「证书状态未知」
+                foreach ($ci[0] as $ck => $cv) {
+                    if (stripos((string)$ck, 'expire date') === 0) {
+                        $expire = trim((string)$cv);
                         break;
                     }
                 }
