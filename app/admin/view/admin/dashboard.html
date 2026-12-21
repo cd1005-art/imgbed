@@ -18,7 +18,7 @@
       {volist name="recent" id="vo"}
       <tr>
         <td>{$vo.id}</td>
-        <td><a href="/i/{$vo.path}" target="_blank"><img class="thumb" src="/i/{$vo.thumb_path ?: $vo.path}" alt=""></a></td>
+        <td><a href="/p/{$vo.id}/raw" target="_blank"><img class="thumb" src="/i/{$vo.thumb_path ?: $vo.path}" alt=""></a></td>
         <td class="td-clip" title="{$vo.name}">{$vo.name}</td>
         <td>{$vo.user_id}</td>
         <td>{:round($vo.size / 1024, 1)} KB</td>
