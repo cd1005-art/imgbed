@@ -75,7 +75,9 @@ class ImageController extends BaseController
         $urlMode = (int)($storage['url_mode'] ?? 1);
 
         // 直链模式：302 跳转，服务器零流量
-        if ($urlMode === 2) {
+        // ?proxy=1 强制走代理输出（查看页 https 下 <img> 内嵌原图，避免混合内容升级报错）
+        $forceProxy = (int)$this->request->param('proxy', 0) === 1;
+        if ($urlMode === 2 && !$forceProxy) {
             try {
                 $direct = StorageManager::driver((int)$image->storage_id)->getDirectUrl($path);
                 if ($direct !== '') {

@@ -8,6 +8,7 @@ use app\common\model\Setting;
 use app\common\model\User;
 use app\index\controller\Base;
 use think\facade\Db;
+use think\Response;
 
 /** 公开图片详情页 /p/{id} */
 class Photo extends Base
@@ -168,6 +169,65 @@ class Photo extends Base
                 'long_press'  => (string)Setting::get('block_long_press', '1') === '1',
             ],
         ]);
+    }
+
+    /**
+     * 原图查看页
+     *
+     * 为什么需要这一层：原图走 302 直链时最终落到网盘 CDN，CDN 返回
+     * Content-Disposition: attachment，浏览器直接下载而不是显示。
+     * 用 <img> 内嵌则不受 attachment 影响，能正常在页面里看原图。
+     */
+    public function raw(int $id)
+    {
+        $img = Image::find($id);
+        if (!$img || (int)$img->status !== Image::ST_NORMAL) {
+            return Response::create('图片不存在', 404);
+        }
+        $uid     = (int)(session('user_id') ?: 0);
+        $isOwner = $uid > 0 && $uid === (int)$img->user_id;
+        if ((int)$img->is_public !== 1 && !$isOwner) {
+            return Response::create('图片不存在', 404);
+        }
+
+        // 与 /i/ 同口径的付费鉴权：作者 / 管理员 / 已解锁 / 合法分享 token
+        $isAdmin = (bool)session('admin_id');
+        $canView = $isOwner || $isAdmin
+            || (int)\app\common\service\CreditsService::unlocked((int)$img->id, $uid);
+        $token = trim((string)$this->request->param('t', ''));
+        $token = preg_match('/^[a-f0-9]{32}$/i', $token) ? $token : '';
+        if (!$canView && $token !== '') {
+            $canView = (bool)Db::name('unlocks')
+                ->where('image_id', (int)$img->id)->where('token', $token)->find();
+        }
+        if ((int)$img->price_credits > 0 && !$canView) {
+            return Response::create('该图片为付费内容，解锁后才能查看原图', 402);
+        }
+
+        // 直链已通过 nginx /alist/ 反代成 https 同源地址，<img> 可直接加载
+        $src = '/i/' . ltrim((string)$img->path, '/');
+        if ($token !== '') {
+            $src .= '?t=' . $token;
+        }
+        $name = htmlspecialchars((string)$img->name, ENT_QUOTES, 'UTF-8');
+        $srcEsc = htmlspecialchars($src, ENT_QUOTES, 'UTF-8');
+
+        $html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+            . '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            . '<title>' . $name . ' · 原图</title>'
+            . '<style>'
+            . 'html,body{margin:0;padding:0;background:#111;height:100%}'
+            . 'body{display:flex;align-items:center;justify-content:center;min-height:100vh}'
+            . 'img{max-width:100vw;max-height:100vh;object-fit:contain;display:block}'
+            . 'a.back{position:fixed;left:14px;top:14px;color:#fff;background:rgba(0,0,0,.45);'
+            . 'padding:6px 12px;border-radius:6px;text-decoration:none;font:13px/1.4 sans-serif}'
+            . 'a.back:hover{background:rgba(0,0,0,.7)}'
+            . '</style></head><body>'
+            . '<a class="back" href="/p/' . (int)$img->id . '">← 返回详情</a>'
+            . '<img src="' . $srcEsc . '" alt="' . $name . '">'
+            . '</body></html>';
+
+        return Response::create($html)->header(['Content-Type' => 'text/html; charset=utf-8']);
     }
 
     /** 解锁付费图 */

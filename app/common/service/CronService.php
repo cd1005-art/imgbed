@@ -290,8 +290,14 @@ class CronService
         $bad  = false;
 
         // 1) 首页可用性（走真实域名）
-        $ch = @curl_init($probeUrl);
-        if ($ch) {
+        //    失败重试：公网链路偶发抖动（实测 12 秒超时但 nginx 已返回 200）会造成假告警，
+        //    最多试 3 次、间隔 2 秒，仍失败才判定不可用
+        $code = 0;
+        for ($try = 0; $try < 3; $try++) {
+            $ch = @curl_init($probeUrl);
+            if (!$ch) {
+                break;
+            }
             @curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12, CURLOPT_SSL_VERIFYPEER => false,
                 CURLOPT_SSL_VERIFYHOST => false,
@@ -301,12 +307,18 @@ class CronService
             $code = (int)@curl_getinfo($ch, CURLINFO_HTTP_CODE);
             @curl_close($ch);
             if ($code >= 200 && $code < 400) {
-                $msgs[] = "首页 {$code} 正常";
-            } else {
-                $bad = true;
-                $msgs[] = '首页不可用（HTTP ' . ($code > 0 ? $code : '连接失败') . '）';
-                self::notifyAdmin('site_down', '【站点不可用】' . $host, 'site_down', ['reason' => $msgs[count($msgs) - 1]]);
+                break;
             }
+            if ($try < 2) {
+                sleep(2);
+            }
+        }
+        if ($code >= 200 && $code < 400) {
+            $msgs[] = "首页 {$code} 正常";
+        } else {
+            $bad = true;
+            $msgs[] = '首页不可用（HTTP ' . ($code > 0 ? $code : '连接失败') . '）';
+            self::notifyAdmin('site_down', '【站点不可用】' . $host, 'site_down', ['reason' => $msgs[count($msgs) - 1]]);
         }
 
         // 2) HTTPS 证书剩余天数（复用首页请求的 CERTINFO，最稳）
