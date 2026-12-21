@@ -17,6 +17,8 @@ class Base extends \app\BaseController
     {
         $uid = (int)session('user_id');
         $vars['site_name'] = $vars['site_name'] ?? Setting::get('site_name', '逍遥图床');
+        // 浏览器标签页图标（后台「站点设置」可上传替换；留空回退默认图标）
+        $vars['site_favicon'] = $vars['site_favicon'] ?? ((string)Setting::get('site_favicon', '') ?: '/static/favicon/favicon.ico');
         $vars['domain']    = $vars['domain'] ?? rtrim((string)request()->domain(), '/');
         $vars['user']      = $vars['user'] ?? ($uid > 0 ? User::findUser($uid) : null);
         $vars['pager_size'] = $vars['pager_size'] ?? max(3, min(20, (int)Setting::get('pager_size', 5)));

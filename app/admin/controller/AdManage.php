@@ -175,7 +175,7 @@ return $this->adminView('admin/site', [
     public function siteSave()
     {
         $allowed = [
-            'site_name', 'operation_mode', 'allow_register', 'guest_group_id', 'register_group_id',
+            'site_name', 'site_favicon', 'operation_mode', 'allow_register', 'guest_group_id', 'register_group_id',
             'session_ttl_days',
             // SEO
             'sitemap_enable', 'sitemap_ttl', 'sitemap_pages', 'sitemap_include_tags',
@@ -236,6 +236,39 @@ return $this->adminView('admin/site', [
             }
         }
         return json(['status' => true, 'message' => "已保存 {$saved} 项设置"]);
+    }
+
+    /**
+     * 上传站点图标（favicon）
+     * 存到 public/static/uploads/favicon/，写入 site_favicon 设置并即刻生效。
+     * 只接受位图和 .ico —— 不接受 .svg（同源 svg 可内嵌脚本，有 XSS 风险）。
+     */
+    public function faviconUpload()
+    {
+        $file = $this->request->file('file');
+        if (!$file) {
+            return json(['status' => false, 'message' => '未收到文件']);
+        }
+        $ext = strtolower(pathinfo((string)$file->getOriginalName(), PATHINFO_EXTENSION));
+        if (!in_array($ext, ['ico', 'png', 'jpg', 'jpeg', 'webp'], true)) {
+            return json(['status' => false, 'message' => '仅支持 .ico / .png / .jpg / .webp']);
+        }
+        if ((int)$file->getSize() > 2 * 1024 * 1024) {
+            return json(['status' => false, 'message' => '文件不能超过 2MB']);
+        }
+        $dir = public_path() . 'static' . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'favicon';
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+            return json(['status' => false, 'message' => '上传目录不可写']);
+        }
+        $name = 'favicon_' . date('Ymd_His') . '_' . substr(md5(uniqid('', true)), 0, 6) . '.' . $ext;
+        try {
+            $file->move($dir, $name);
+        } catch (\Throwable $e) {
+            return json(['status' => false, 'message' => '保存失败：' . $e->getMessage()]);
+        }
+        $url = '/static/uploads/favicon/' . $name;
+        Setting::saveKey('site_favicon', $url);
+        return json(['status' => true, 'url' => $url, 'message' => '图标已上传并生效']);
     }
 
     /** 审核设置 */

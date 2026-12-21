@@ -119,6 +119,7 @@ Route::group(function () {
     Route::get('nav', 'NavManage/index');
     Route::get('site', 'AdManage/site');
     Route::post('site/save', 'AdManage/siteSave');
+    Route::post('site/favicon', 'AdManage/faviconUpload');
     Route::post('site/seo-refresh', 'AdManage/seoRefresh');
     Route::post('site/seo-push', 'AdManage/seoPushBaidu');
     Route::post('site/credit-plan', 'AdManage/planSave');

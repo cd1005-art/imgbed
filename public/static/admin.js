@@ -624,6 +624,29 @@
 
   /* ---------- 站点设置 / 审核设置 ---------- */
   function adminSite() {
+    /* 站点图标（favicon）上传：独立 multipart 上传，成功后回填路径并刷新预览 */
+    var fvFile = document.getElementById('siteFaviconFile');
+    if (fvFile) {
+      fvFile.addEventListener('change', function () {
+        var file = fvFile.files && fvFile.files[0];
+        if (!file) return;
+        var fd = new FormData();
+        fd.append('file', file);
+        toast('上传中…');
+        fetch('/admin/site/favicon', { method: 'POST', body: fd })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (!d.status) { toast(d.message || '上传失败'); return; }
+            var inp = document.getElementById('siteFaviconInput');
+            if (inp) inp.value = d.url;
+            var pv = document.getElementById('faviconPreview');
+            if (pv) pv.src = d.url + '?t=' + Date.now();
+            toast(d.message || '图标已上传');
+          })
+          .catch(function () { toast('上传失败：网络错误'); })
+          .then(function () { fvFile.value = ''; });
+      });
+    }
     var pr = document.getElementById('auditPromptReset');
     if (pr) pr.addEventListener('click', function () {
       var ta = document.getElementById('auditPrompt');

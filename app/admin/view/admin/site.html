@@ -17,6 +17,14 @@
   <form class="form settings-form" id="siteForm">
     <label class="field"><span class="field-label">站点名</span><input type="text" name="site_name" value="{$settings.site_name|default='逍遥图床'}">
       <span class="field-hint">显示在浏览器标题、页脚、邮件与支付商品名中</span></label>
+    <div class="field"><span class="field-label">站点图标（浏览器标签页图标）</span>
+      <div style="display:flex;align-items:center;gap:10px">
+        <img id="faviconPreview" src="{$settings.site_favicon|default='/static/favicon/favicon.ico'}" alt="" style="width:32px;height:32px;border-radius:6px;border:1px solid var(--line);flex:none">
+        <input type="text" name="site_favicon" id="siteFaviconInput" value="{$settings.site_favicon|default=''}" placeholder="留空=默认图标；可填站内路径或 https:// 地址">
+        <label class="btn-ghost-sm" style="cursor:pointer;flex:none;white-space:nowrap">上传图标<input type="file" id="siteFaviconFile" accept=".ico,.png,.jpg,.jpeg,.webp" hidden></label>
+      </div>
+      <span class="field-hint">建议 64×64 以上方形 PNG 或 .ico；上传后立即生效，前台和后台标签页同步</span>
+    </div>
     <label class="field"><span class="field-label">运营模式</span>
       <select name="operation_mode">
         <option value="free_ad" {if condition="($settings['operation_mode'] ?? '') eq 'free_ad'"}selected{/if}>纯免费+广告</option>
