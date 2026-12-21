@@ -32,6 +32,7 @@ Route::get('logout', 'Auth/logout');
 // ---- 公开页面：广场 / 图片详情 / 标签聚合（无需登录） ----
 Route::get('sitemap.xml', 'Sitemap/index');
 Route::get('robots.txt', 'Robots/index');
+Route::get('img-auth', 'Photo/imgAuth');
 Route::get('p/:id/raw', 'Photo/raw');
 Route::get('p/:id', 'Photo/show');
 Route::get('tag', 'Photo/tag');

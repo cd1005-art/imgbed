@@ -182,12 +182,12 @@ class Photo extends Base
     {
         $img = Image::find($id);
         if (!$img || (int)$img->status !== Image::ST_NORMAL) {
-            return Response::create('图片不存在', 404);
+            return Response::create('图片不存在')->code(404);
         }
         $uid     = (int)(session('user_id') ?: 0);
         $isOwner = $uid > 0 && $uid === (int)$img->user_id;
         if ((int)$img->is_public !== 1 && !$isOwner) {
-            return Response::create('图片不存在', 404);
+            return Response::create('图片不存在')->code(404);
         }
 
         // 与 /i/ 同口径的付费鉴权：作者 / 管理员 / 已解锁 / 合法分享 token
@@ -201,7 +201,7 @@ class Photo extends Base
                 ->where('image_id', (int)$img->id)->where('token', $token)->find();
         }
         if ((int)$img->price_credits > 0 && !$canView) {
-            return Response::create('该图片为付费内容，解锁后才能查看原图', 402);
+            return Response::create('该图片为付费内容，解锁后才能查看原图')->code(402);
         }
 
         // 直链已通过 nginx /alist/ 反代成 https 同源地址，<img> 可直接加载
@@ -228,6 +228,61 @@ class Photo extends Base
             . '</body></html>';
 
         return Response::create($html)->header(['Content-Type' => 'text/html; charset=utf-8']);
+    }
+
+    /**
+     * nginx auth_request 端点：校验 /alist/d/{bucket}/{path} 的访问权限
+     *
+     * /alist/d/ 反代直通 Alist，不经过图床主流程；付费图的 path 可从缩略图 URL 推断出来，
+     * 如果不拦，任何人拼 /alist/d/... 就能绕过付费直接下载原图。
+     * 免费图一律放行；付费图按 作者 / 管理员 / 已解锁 / 分享 token 判断。
+     */
+    public function imgAuth()
+    {
+        $uri = (string)($this->request->header('x-original-uri') ?: ($_SERVER['HTTP_X_ORIGINAL_URI'] ?? ''));
+        if ($uri === '') {
+            return Response::create('')->code(403);
+        }
+        $qpos  = strpos($uri, '?');
+        $query = '';
+        if ($qpos !== false) {
+            $query = substr($uri, $qpos + 1);
+            $uri   = substr($uri, 0, $qpos);
+        }
+        if (!preg_match('#^/alist/d/([^/]+)/(.+)$#', $uri, $m)) {
+            return Response::create('')->code(403);
+        }
+        $bucket = rawurldecode($m[1]);
+        $path   = rawurldecode($m[2]);
+
+        $img = Image::where('path', $path)->where('status', Image::ST_NORMAL)->find();
+        if (!$img) {
+            return Response::create('')->code(403);
+        }
+        // 免费图：任何人可看，放行
+        if ((int)$img->price_credits <= 0) {
+            return Response::create('')->code(200);
+        }
+        // bucket 必须与图片所属存储实例一致，防止用别的实例的直链绕
+        $storage = \app\common\model\StorageConfig::find((int)$img->storage_id);
+        if (!$storage || (string)$storage->name !== $bucket) {
+            return Response::create('')->code(403);
+        }
+
+        $uid     = (int)(session('user_id') ?: 0);
+        $isOwner = $uid > 0 && $uid === (int)$img->user_id;
+        $isAdmin = (bool)session('admin_id');
+        $can     = $isOwner || $isAdmin
+            || \app\common\service\CreditsService::unlocked((int)$img->id, $uid);
+        if (!$can && $query !== '') {
+            parse_str($query, $q);
+            $t = trim((string)($q['t'] ?? ''));
+            if ($t !== '' && preg_match('/^[a-f0-9]{32}$/i', $t)) {
+                $can = (bool)Db::name('unlocks')
+                    ->where('image_id', (int)$img->id)->where('token', $t)->find();
+            }
+        }
+        return Response::create('')->code($can ? 200 : 403);
     }
 
     /** 解锁付费图 */
