@@ -196,10 +196,13 @@ class AuditService
                     Db::name('users')->where('id', (int)$image->user_id)->inc('violation_count')->update();
                     $u = Db::name('users')->where('id', (int)$image->user_id)->find();
                     if ($u && (int)($u['violation_count'] ?? 0) >= $limit && $action !== 'none') {
+                        // 用户状态统一用 2=禁用（与指纹封禁、后台用户管理一致；0 在后台显示为「已删除」且筛选不到）
                         if ($action === 'ban_user') {
-                            Db::name('users')->where('id', (int)$image->user_id)->update(['status' => 0]);
+                            Db::name('users')->where('id', (int)$image->user_id)
+                                ->update(['status' => 2, 'update_time' => time()]);
                         } elseif ($action === 'freeze_all') {
-                            Db::name('users')->where('id', (int)$image->user_id)->update(['status' => 0]);
+                            Db::name('users')->where('id', (int)$image->user_id)
+                                ->update(['status' => 2, 'update_time' => time()]);
                         }
                         Db::name('audit_logs')->insert([
                             'image_id'    => (int)$image->id,
