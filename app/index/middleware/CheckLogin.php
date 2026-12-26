@@ -18,6 +18,10 @@ class CheckLogin
         $user   = $userId > 0 ? User::findUser($userId) : null;
 
         if (!$user) {
+            // 账号已被停用/删除时清掉残留 session，避免与登录页形成重定向死循环
+            if ($userId > 0) {
+                \think\facade\Session::delete('user_id');
+            }
             $redirect = urlencode('/' . ltrim($request->pathinfo(), '/'));
             return redirect('/login?redirect=' . $redirect);
         }

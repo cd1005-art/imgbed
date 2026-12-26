@@ -19,10 +19,29 @@ use think\facade\Session;
  */
 class Auth extends Base
 {
+    /**
+     * 已登录且账号仍有效才返回用户。
+     * 账号被风控停用/删除后浏览器 session 可能残留 user_id；若只看 session 非空就跳 /console，
+     * 会与 CheckLogin（校验 User::findUser）形成 /console → /login → /console 死循环。
+     */
+    private function loggedInUser(): ?User
+    {
+        $uid = (int)session('user_id');
+        if ($uid <= 0) {
+            return null;
+        }
+        $user = User::findUser($uid);
+        if (!$user) {
+            Session::delete('user_id');
+            return null;
+        }
+        return $user;
+    }
+
     /** 登录页 */
     public function loginPage()
     {
-        if (session('user_id')) {
+        if ($this->loggedInUser()) {
             return redirect('/console');
         }
         return $this->siteView('auth/login', [
@@ -33,7 +52,7 @@ class Auth extends Base
     /** 注册页 */
     public function registerPage()
     {
-        if (session('user_id')) {
+        if ($this->loggedInUser()) {
             return redirect('/console');
         }
         if (Setting::get('allow_register', '1') !== '1') {
